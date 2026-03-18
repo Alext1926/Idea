@@ -1,4 +1,3 @@
-
 <x-layout>
     <x-form title="Log in" description="Nice to see you again">
         <form action="/login" method="POST" class="mt-10 space-y-4">

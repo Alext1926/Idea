@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreIdeaRequest;
-use App\Http\Requests\UpdateIdeaRequest;
+use App\Actions\CreateIdea;
+use App\Actions\UpdateIdea;
+use App\Http\Requests\IdeaRequest;
 use App\IdeaStatus;
 use App\Models\Idea;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 
 class IdeaController extends Controller
 {
@@ -22,7 +24,7 @@ class IdeaController extends Controller
 
         $ideas = $user
             ->ideas()
-            ->when(in_array($request->status,IdeaStatus::values()), fn ($query) => $query->where('status', $request->status))
+            ->when(in_array($request->status, IdeaStatus::values()), fn ($query) => $query->where('status', $request->status))
             ->latest()
             ->get();
 
@@ -40,16 +42,11 @@ class IdeaController extends Controller
     /**
      * Display the specified resource.
      */
-    public function store(StoreIdeaRequest  $request)/*: void*/
+    public function store(IdeaRequest $request, CreateIdea $action)
     {
+        $action->handle($request->safe()->all());
 
-   $idea = Auth::user()->ideas()->create($request->safe()->except('steps'));
-
-   $idea->steps()->createMany(collect($request->steps)->map(fn ($step)=> ['description' => $step])
-    );
-    return to_route('idea.index')
-        ->with('success', 'Idea created');
-//        dd($request->all());
+        return to_route('idea.index')->with('success', 'Idea created!');
     }
 
     /**
@@ -57,7 +54,9 @@ class IdeaController extends Controller
      */
     public function show(Idea $idea)
     {
-        return view('idea.show',[
+        Gate::authorize('workWith', $idea);
+
+        return view('idea.show', [
             'idea' => $idea,
         ]);
     }
@@ -65,17 +64,24 @@ class IdeaController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $id): void
+    public function edit(Idea $idea): void
     {
-        //
+        Gate::authorize('workWith', $idea);
+
     }
 
     /**
      * Update the specified resource in storage.
      */
-    public function update(Request $request, string $id): void
+    public function update(IdeaRequest $request, Idea $idea, UpdateIdea $action)
     {
-        //
+
+        Gate::authorize('workWith', $idea);
+
+        $action->handle($request->safe()->all(), $idea);
+
+        return back()->with('success', 'Idea updated!');
+
     }
 
     /**
@@ -83,9 +89,10 @@ class IdeaController extends Controller
      */
     public function destroy(Idea $idea)
     {
+        Gate::authorize('workWith', $idea);
+
         $idea->delete();
+
         return to_route('idea.index');
     }
-
-
 }
